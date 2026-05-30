@@ -52,6 +52,7 @@ vi.mock("@/lib/knowledge/knowledge-files.query", () => ({
           processingStatus: "completed",
           processingError: null,
           embeddingStatus: "completed",
+          embeddingError: null,
           visibility: "personal",
           teamIds: [],
           assignedAgents: [
@@ -72,6 +73,22 @@ vi.mock("@/lib/knowledge/knowledge-files.query", () => ({
               agentType: "mcp_gateway",
             },
           ],
+        },
+        {
+          id: "file-2",
+          connectorId: "connector-1",
+          originalName: "broken.md",
+          mimeType: "text/markdown",
+          fileSize: 84,
+          contentHash: "hash-2",
+          createdAt: new Date("2026-01-02T00:00:00Z").toISOString(),
+          processingStatus: "completed",
+          processingError: null,
+          embeddingStatus: "failed",
+          embeddingError: "dimension_mismatch",
+          visibility: "personal",
+          teamIds: [],
+          assignedAgents: [],
         },
       ],
       pagination: {
@@ -106,6 +123,16 @@ vi.mock("@/lib/auth/auth.query", () => ({
   useMissingPermissions: () => [],
 }));
 
+vi.mock("@/components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+  TooltipContent: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
 import KnowledgeFilesPage from "./page.client";
 
 describe("KnowledgeFilesPage", () => {
@@ -121,18 +148,26 @@ describe("KnowledgeFilesPage", () => {
         "Upload retrieval files, control who can access them, and choose which agents or MCP gateways can query them.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("runbook.md")).toBeInTheDocument();
+    expect(screen.getAllByText("runbook.md").length).toBeGreaterThan(0);
     expect(screen.getByText("Support")).toBeInTheDocument();
     expect(screen.getByText("My Gateway")).toBeInTheDocument();
     expect(screen.getByText("+2 more")).toBeInTheDocument();
     expect(screen.queryByText("Hidden Assistant")).not.toBeInTheDocument();
     expect(screen.queryByText("Hidden Gateway")).not.toBeInTheDocument();
     expect(screen.getByText("Indexed")).toBeInTheDocument();
-    expect(screen.queryByText("42 B")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument();
+    expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Download" }),
+      screen.getByText(
+        "Configured embedding dimensions do not match the model or database.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText("42 B")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "View" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Download" }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("opens the upload dialog from the create button", async () => {

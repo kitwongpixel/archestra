@@ -33,6 +33,7 @@ import { describe, expect, test } from "@/test";
 
 // Import after mocks are set up
 import { embeddingService } from "./embedder";
+import { OpenAIEmbeddingError } from "./embedding-clients";
 
 function makeFakeEmbedding(seed: number): number[] {
   return Array.from({ length: 1536 }, (_, i) => (seed + i) * 0.001);
@@ -139,12 +140,62 @@ describe("EmbeddingService", () => {
       },
     ]);
 
-    mockEmbeddingsCreate.mockRejectedValueOnce(new Error("API rate limited"));
+    mockEmbeddingsCreate.mockRejectedValue(
+      new OpenAIEmbeddingError(429, "Rate limited"),
+    );
 
     await embeddingService.processDocument(doc.id, makeEmbeddingContext());
 
     const updated = await KbDocumentModel.findById(doc.id);
     expect(updated?.embeddingStatus).toBe("failed");
+    expect(updated?.embeddingError).toBe("rate_limit");
+  });
+
+  test("vector dimension mismatch is classified as a dimension mismatch error", async ({
+    makeOrganization,
+    makeKnowledgeBase,
+    makeKnowledgeBaseConnector,
+  }) => {
+    const org = await makeOrganization();
+    const kb = await makeKnowledgeBase(org.id);
+    const connector = await makeKnowledgeBaseConnector(kb.id, org.id);
+
+    const doc = await KbDocumentModel.create({
+      connectorId: connector.id,
+      organizationId: org.id,
+      title: "Dimension Doc",
+      content: "Content",
+      contentHash: "hash-dimension",
+      embeddingStatus: "pending",
+    });
+
+    await KbChunkModel.insertMany([
+      {
+        documentId: doc.id,
+        content: "Chunk one",
+        chunkIndex: 0,
+      },
+    ]);
+
+    const emb = makeFakeEmbedding(42);
+    mockEmbeddingsCreate.mockResolvedValueOnce({
+      object: "list",
+      data: [{ object: "embedding", embedding: emb, index: 0 }],
+      model: "text-embedding-3-small",
+      usage: { prompt_tokens: 5, total_tokens: 5 },
+    });
+
+    const updateEmbeddingsSpy = vi
+      .spyOn(KbChunkModel, "updateEmbeddings")
+      .mockRejectedValueOnce(new Error("expected 3072 dimensions, got 1536"));
+
+    await embeddingService.processDocument(doc.id, makeEmbeddingContext());
+
+    const updated = await KbDocumentModel.findById(doc.id);
+    expect(updated?.embeddingStatus).toBe("failed");
+    expect(updated?.embeddingError).toBe("dimension_mismatch");
+
+    updateEmbeddingsSpy.mockRestore();
   });
 
   test("no chunks marks document as completed with chunkCount 0", async ({
@@ -170,6 +221,7 @@ describe("EmbeddingService", () => {
     const updated = await KbDocumentModel.findById(doc.id);
     expect(updated?.embeddingStatus).toBe("completed");
     expect(updated?.chunkCount).toBe(0);
+    expect(updated?.embeddingError).toBeNull();
     expect(mockEmbeddingsCreate).not.toHaveBeenCalled();
   });
 
@@ -293,6 +345,7 @@ describe("EmbeddingService", () => {
 
     const updated = await KbDocumentModel.findById(doc.id);
     expect(updated?.embeddingStatus).toBe("failed");
+    expect(updated?.embeddingError).toBe("server_error");
     expect(mockEmbeddingsCreate).toHaveBeenCalledTimes(3);
   });
 
@@ -406,6 +459,7 @@ describe("EmbeddingService", () => {
     // Document should be reset to pending (not failed, not completed)
     const updated = await KbDocumentModel.findById(doc.id);
     expect(updated?.embeddingStatus).toBe("pending");
+    expect(updated?.embeddingError).toBeNull();
 
     // No OpenAI API call should have been made
     expect(mockEmbeddingsCreate).not.toHaveBeenCalled();
@@ -448,16 +502,20 @@ describe("EmbeddingService", () => {
     ]);
     // doc2 has no chunks → should complete with chunkCount 0
 
-    mockEmbeddingsCreate.mockRejectedValueOnce(new Error("API down"));
+    mockEmbeddingsCreate.mockRejectedValue(
+      new OpenAIEmbeddingError(500, "API down"),
+    );
 
     await embeddingService.processDocuments([doc1.id, doc2.id]);
 
     const updated1 = await KbDocumentModel.findById(doc1.id);
     expect(updated1?.embeddingStatus).toBe("failed");
+    expect(updated1?.embeddingError).toBe("server_error");
 
     // doc2 had no chunks, so it completes regardless
     const updated2 = await KbDocumentModel.findById(doc2.id);
     expect(updated2?.embeddingStatus).toBe("completed");
     expect(updated2?.chunkCount).toBe(0);
+    expect(updated2?.embeddingError).toBeNull();
   });
 });

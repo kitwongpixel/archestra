@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ErrorBoundary } from "@/app/_parts/error-boundary";
 import { KnowledgePageLayout } from "@/app/knowledge/_parts/knowledge-page-layout";
 import {
@@ -38,6 +38,11 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { TruncatedTooltip } from "@/components/ui/truncated-tooltip";
 import { DEFAULT_TABLE_LIMIT } from "@/consts";
 import {
@@ -483,6 +488,34 @@ function EditKnowledgeFileDialog({
 }
 
 function FileStatusBadge({ file }: { file: KnowledgeFile }) {
+  const status = getFileStatus(file);
+  const badge = (
+    <Badge variant={status.variant} className="text-xs">
+      {status.icon}
+      {status.label}
+    </Badge>
+  );
+
+  if (!status.tooltip) {
+    return badge;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{badge}</TooltipTrigger>
+      <TooltipContent side="top" className="max-w-xs">
+        {status.tooltip}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function getFileStatus(file: KnowledgeFile): {
+  label: string;
+  variant: "secondary" | "destructive";
+  icon?: ReactNode;
+  tooltip: string | null;
+} {
   if (file.processingStatus !== "completed") {
     const label =
       file.processingStatus === "processing"
@@ -490,32 +523,63 @@ function FileStatusBadge({ file }: { file: KnowledgeFile }) {
         : file.processingStatus === "failed"
           ? "Failed"
           : "Queued";
-    return (
-      <Badge
-        variant={
-          file.processingStatus === "failed" ? "destructive" : "secondary"
-        }
-        className="text-xs"
-      >
-        {file.processingStatus === "processing" && (
+    return {
+      label,
+      variant: file.processingStatus === "failed" ? "destructive" : "secondary",
+      icon:
+        file.processingStatus === "processing" ? (
           <Loader2 className="h-3 w-3 animate-spin" />
-        )}
-        {label}
-      </Badge>
-    );
+        ) : undefined,
+      tooltip:
+        file.processingStatus === "failed"
+          ? (file.processingError ?? "File processing failed.")
+          : null,
+    };
   }
 
-  return (
-    <Badge
-      variant={file.embeddingStatus === "failed" ? "destructive" : "secondary"}
-      className="text-xs"
-    >
-      {file.embeddingStatus === "processing" && (
+  if (file.embeddingStatus === "failed") {
+    return {
+      label: "Failed",
+      variant: "destructive",
+      tooltip: formatEmbeddingError(file.embeddingError),
+    };
+  }
+
+  return {
+    label:
+      file.embeddingStatus === "processing"
+        ? "Indexing"
+        : file.embeddingStatus === "completed"
+          ? "Indexed"
+          : file.embeddingStatus,
+    variant: "secondary",
+    icon:
+      file.embeddingStatus === "processing" ? (
         <Loader2 className="h-3 w-3 animate-spin" />
-      )}
-      {file.embeddingStatus === "completed" ? "Indexed" : file.embeddingStatus}
-    </Badge>
-  );
+      ) : undefined,
+    tooltip: null,
+  };
+}
+
+function formatEmbeddingError(error: KnowledgeFile["embeddingError"]) {
+  if (!error) {
+    return "Embedding failed.";
+  }
+
+  const messages: Record<
+    NonNullable<KnowledgeFile["embeddingError"]>,
+    string
+  > = {
+    rate_limit: "Embedding provider rate limit reached. Try again later.",
+    api_key: "Embedding provider authentication failed. Check the API key.",
+    model_not_found: "Configured embedding model was not found.",
+    server_error: "Embedding provider returned a server error.",
+    dimension_mismatch:
+      "Configured embedding dimensions do not match the model or database.",
+    unknown: "Embedding failed for an unknown reason.",
+  };
+
+  return messages[error];
 }
 
 function VisibilityBadge({ file }: { file: KnowledgeFile }) {

@@ -131862,6 +131862,10 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "embeddingError": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "embeddingStatus": {
                             "type": "string",
                             "enum": [
@@ -131907,6 +131911,7 @@
                           "createdAt",
                           "processingStatus",
                           "processingError",
+                          "embeddingError",
                           "embeddingStatus",
                           "assignedAgents"
                         ],
@@ -132635,6 +132640,10 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "embeddingError": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "embeddingStatus": {
                       "type": "string",
                       "enum": [
@@ -132680,6 +132689,7 @@
                     "createdAt",
                     "processingStatus",
                     "processingError",
+                    "embeddingError",
                     "embeddingStatus",
                     "assignedAgents"
                   ],
@@ -133044,6 +133054,10 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "embeddingError": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "embeddingStatus": {
                       "type": "string",
                       "enum": [
@@ -133089,6 +133103,7 @@
                     "createdAt",
                     "processingStatus",
                     "processingError",
+                    "embeddingError",
                     "embeddingStatus",
                     "assignedAgents"
                   ],

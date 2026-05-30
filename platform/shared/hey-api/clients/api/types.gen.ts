@@ -34550,6 +34550,7 @@ export type GetKnowledgeFilesResponses = {
             createdAt: string;
             processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
             processingError: string | null;
+            embeddingError: string | null;
             embeddingStatus: 'pending' | 'processing' | 'completed' | 'failed';
             assignedAgents: Array<{
                 id: string;
@@ -34843,6 +34844,7 @@ export type GetKnowledgeFileResponses = {
         createdAt: string;
         processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
         processingError: string | null;
+        embeddingError: string | null;
         embeddingStatus: 'pending' | 'processing' | 'completed' | 'failed';
         assignedAgents: Array<{
             id: string;
